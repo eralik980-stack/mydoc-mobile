@@ -8,12 +8,13 @@
     "scheme": "mydoc",
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/expo.icon",
-      "bundleIdentifier": "kz.mydoc.mobile"
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "kz.mydoc.mobile",
+      "supportsTablet": false
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#17294A",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -23,7 +24,12 @@
     },
     "web": {
       "output": "single",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/favicon.png",
+      "name": "MyDoc",
+      "shortName": "MyDoc",
+      "themeColor": "#17294A",
+      "backgroundColor": "#F4F6FA",
+      "lang": "ru"
     },
     "plugins": [
       "expo-router",
@@ -40,6 +46,7 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "primaryColor": "#17294A"
   }
 }

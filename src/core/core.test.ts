@@ -290,3 +290,34 @@ test('шаблоны: проверка МКБ-10 и давления, поряд
   assert.equal(rows[0].group_name, 'Шаблон');
   assert.deepEqual(rows.map((r) => r.group_num), [...rows.map((r) => r.group_num)].sort((a, b) => a - b));
 });
+
+// ---------- защита входа ----------
+test('перебор пароля: после 5 ошибок номер блокируется на 15 минут, потом вход снова работает', async () => {
+  let clock = NOW;
+  const db = createFixtures(TODAY);
+  const mock = createMockServer(db, { now: () => clock });
+  const gw = new Gateway(new MyDocClient(mock.transport, { minIntervalMs: 0 }), new DemoAuthProvider(() => clock), () => clock);
+  for (let i = 0; i < 5; i++) await assert.rejects(gw.login('77010000001', 'wrong'), /Неверный номер или пароль/);
+  // даже верный пароль не принимается, пока действует блокировка
+  await assert.rejects(gw.login('+7 701 000 00 01', 'demo1234'), /Слишком много неудачных попыток/);
+  clock += 15 * 60_000 + 1;
+  const s = await gw.login('77010000001', 'demo1234');
+  assert.ok(s.token);
+});
+
+// ---------- нагрузка на лимит API ----------
+test('прогрев справочников: новый пациент стоит 2 запроса + 2 на каждую карточку, повторное открытие — 0', async () => {
+  const { gw, api } = setup();
+  const w = await gw.warmup();
+  assert.equal(w.branches, 3);
+  const a = api.requestsSent;
+  const s = await gw.login('77010000001', 'demo1234');
+  await gw.patientClinics(s.token);
+  await gw.myAppointments(s.token);
+  const cold = api.requestsSent - a;
+  assert.ok(cold <= 8, `новый пациент: ${cold} запросов`);
+  const b = api.requestsSent;
+  await gw.patientClinics(s.token);
+  await gw.myAppointments(s.token);
+  assert.equal(api.requestsSent - b, 0);
+});

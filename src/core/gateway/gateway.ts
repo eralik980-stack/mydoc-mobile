@@ -103,6 +103,9 @@ function randomToken() {
   return Array.from(a, (x) => x.toString(16).padStart(2, '0')).join('');
 }
 
+const MAX_LOGIN_FAILURES = 5;
+const LOCKOUT_MS = 15 * 60_000;
+
 export class Gateway {
   private api: MyDocClient;
   private auth: AuthProvider;
@@ -110,6 +113,8 @@ export class Gateway {
   private sessions = new Map<string, Session>();
   private cache = new Map<string, { at: number; value: Promise<unknown> }>();
   private idem = new Map<string, Promise<unknown>>();
+  /** ТЗ 10: защита от перебора пароля — неудачные попытки по номеру телефона */
+  private failures = new Map<string, { count: number; until: number }>();
 
   constructor(api: MyDocClient, auth: AuthProvider, now: () => number = Date.now) {
     this.api = api;
@@ -131,6 +136,19 @@ export class Gateway {
     value.catch(() => this.cache.delete(key));
     return value;
   }
+  /**
+   * Прогрев справочников (филиалы, сотрудники, услуги) при старте шлюза и раз в 9 минут.
+   * При лимите 1 запрос / 2 с холодная главная пациента с тремя карточками стоит 13 запросов (~26 с);
+   * с прогретым кэшем — 2 + 2 на карточку (8 запросов, ~16 с), повторное открытие в течение 15 с — 0.
+   */
+  async warmup() {
+    const before = this.api.requestsSent;
+    for (const k of [...this.cache.keys()]) if (k === 'branches' || k.startsWith('users:') || k.startsWith('services:')) this.cache.delete(k);
+    const branches = await this.branchesAll();
+    for (const b of branches) await Promise.all([this.usersOf(b.id), this.servicesOf(b.id)]);
+    return { branches: branches.length, requests: this.api.requestsSent - before };
+  }
+
   private branchesAll() {
     return this.cached('branches', () => this.api.branches({ limit: 100 }));
   }
@@ -238,8 +256,19 @@ export class Gateway {
   }
 
   async login(phone: string, password: string) {
-    const id = await this.auth.verifyPassword(normalizePhone(phone), password);
-    if (!id) throw new AccessError('unauthorized', 'Неверный номер или пароль');
+    const key = normalizePhone(phone);
+    const f = this.failures.get(key);
+    if (f && f.count >= MAX_LOGIN_FAILURES && f.until > this.now()) {
+      const min = Math.ceil((f.until - this.now()) / 60_000);
+      throw new AccessError('unauthorized', `Слишком много неудачных попыток. Попробуйте через ${min} мин или войдите по коду WhatsApp`);
+    }
+    const id = await this.auth.verifyPassword(key, password);
+    if (!id) {
+      const count = f && f.until > this.now() ? f.count + 1 : 1;
+      this.failures.set(key, { count, until: this.now() + LOCKOUT_MS });
+      throw new AccessError('unauthorized', 'Неверный номер или пароль');
+    }
+    this.failures.delete(key);
     const info = await this.openSession(id);
     if (!info.name && id.doctorUserId) info.name = await this.doctorName(id.doctorUserId, info.doctor!.branchIds[0]);
     this.sessions.get(info.token)!.identity.patientFio ||= info.name;
