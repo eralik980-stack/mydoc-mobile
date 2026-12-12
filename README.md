@@ -112,7 +112,7 @@ npm test
 
 ## Запуск
 
-Нужен Node.js 22+.
+Нужен Node.js 23.6+ (запускает TypeScript без сборки).
 
 ```bash
 npm install
