@@ -62,7 +62,7 @@ export default function Protocol() {
           </View>
           <T.H1 style={{ fontSize: 22 }}>Протокол сохранён</T.H1>
           <T.Muted style={{ textAlign: 'center' }}>
-            «{t.title}» сохранён в медкарту MyDoc (приём №{saved}). Статус записи — «Приём состоялся». Пациент увидит заключение в своём кабинете.
+            «{t.title}» сохранён в медкарту MyDoc (протокол №{saved}). Статус записи — «Приём состоялся». Пациент увидит заключение в своём кабинете.
           </T.Muted>
         </Card>
         <Button title="Вернуться к карточке" onPress={() => router.back()} />
@@ -76,8 +76,11 @@ export default function Protocol() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
       <Screen>
         <T.Label>Шаблон MyDoc</T.Label>
+        <T.H2>{t.title}</T.H2>
+        {t.id === initial.data?.id ? <T.Muted>Подобран по услуге записи. Другой шаблон можно выбрать ниже.</T.Muted> : null}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {templates.data.map((x) => (
+          {/* шаблон, подобранный по услуге, всегда первый — его видно без прокрутки */}
+          {[...templates.data].sort((a, b) => Number(b.id === initial.data?.id) - Number(a.id === initial.data?.id)).map((x) => (
             <Chip key={x.id} label={x.title} active={x.id === t.id} onPress={() => (setTemplateId(x.id), setErrors({}))} />
           ))}
         </ScrollView>
