@@ -1,0 +1,25 @@
+{
+  "name": "MyDoc — пациент и врач",
+  "short_name": "MyDoc",
+  "lang": "ru",
+  "start_url": "/mydoc-mobile/",
+  "scope": "/mydoc-mobile/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F6FA",
+  "theme_color": "#17294A",
+  "icons": [
+    {
+      "src": "/mydoc-mobile/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/mydoc-mobile/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
